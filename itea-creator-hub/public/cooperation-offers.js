@@ -14,6 +14,7 @@ function clean(raw={}, {defaults={},resolve=false,allowPending=false}={}){
  for(const k of ['benefitsZh','benefitsEn','requirementsZh','requirementsEn','note']){const v=raw[k]??'';check(typeof v==='string'&&v.length<=(k==='note'?500:1500),'权益、发布要求或内部备注过长');out[k]=v.trim();}
  // The numeric voucher field is authoritative; product/experience text is optional.
  check(type!=='mutual'||out.vouchers>0||out.benefitsZh,'请填写互惠权益或券数量');
+ if(Object.hasOwn(raw,'briefHtml')){check(typeof raw.briefHtml==='string'&&raw.briefHtml.length<=24000,'方案 Brief 最多24000字');out.briefHtml=root.ProjectBrief?root.ProjectBrief.sanitize(raw.briefHtml):raw.briefHtml;}
  for(const [key,fallback]of [['deadline',defaults.inviteDeadline],['publishDeadline',defaults.deadline]]){const v=raw[key]??'';check(typeof v==='string'&&(!v||validDate(v)),'请填写有效的报名／发布截止日期');out[key]=v||(resolve?fallback||'':'');if(resolve)check(validDate(out[key]),'请设置报名和发布截止日期，或补充项目默认日期');}
  const deadline=out.deadline||defaults.inviteDeadline,publish=out.publishDeadline||defaults.deadline;
  check(!deadline||!publish||publish>=deadline,'发布截止日期不能早于报名截止日期');

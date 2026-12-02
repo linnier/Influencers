@@ -1,0 +1,6 @@
+import './public/project-brief.js';
+import {LarkError} from './lark-store.mjs';
+const B=globalThis.ProjectBrief;
+export function cleanBrief(html,project,images){let safe;try{safe=B.sanitize(html??'');}catch(e){throw new LarkError(e.message,400);}const ids=B.imageIds(safe);if(ids.length>8)throw new LarkError('每份 Brief 最多8张图片',400);for(const id of ids){if(!images||images.get(id).project!==project)throw new LarkError('Brief 图片不属于当前项目',403);}return safe;}
+export function projectBrief(rows,project){return rows.find(r=>r.kind==='project-brief'&&r.project===project);}
+export function withBrief({body,design,rows,project,schemeHtml='',publicHtml,images}){const pub=cleanBrief(publicHtml??projectBrief(rows,project)?.html??'',project,images),extra=cleanBrief(schemeHtml,project,images),result=B.attach(body,design,pub,extra);if(!result.design.brief)return result;const ids=B.imageIds(result.design.brief.html),used=new Set(ids),legacy=(design.images||[]).filter(im=>!used.has(im.id));if(ids.length+legacy.length>12)throw new LarkError('公共 Brief、方案及邮件素材合计最多12张图片，请精简后预览',400);result.design.images=[...legacy,...ids.map(id=>({...images.get(id),base64:undefined,types:[design.kind],inlineBrief:true}))].map(({base64,...image})=>image);return result;}

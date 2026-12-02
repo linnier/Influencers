@@ -1,6 +1,7 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {randomBytes} from 'node:crypto';
+import './public/project-owners.js';
 import {LarkError} from './lark-store.mjs';
 
 const fail=message=>{throw new LarkError(message,400)},types=['invite','confirmed','issued','reminder'];
@@ -19,7 +20,7 @@ export function createMailImages({dataDir}){
  function get(id){if(typeof id!=='string'||!/^[a-f0-9]{40}$/.test(id))fail('图片编号无效');let r;try{r=JSON.parse(readFileSync(resolve(dir,id+'.json'),'utf8'));}catch{fail('邮件图片不存在，请重新上传');}return r;}
  const descriptor=r=>({id:r.id,name:r.name,mime:r.mime,width:r.width,height:r.height});
  function upload(project,v){if(!v||!['image/jpeg','image/png'].includes(v.mime)||typeof v.base64!=='string'||!v.base64.length||v.base64.length>Math.ceil(MAX_IMAGE_BYTES/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(v.base64))fail('请上传不超过500KB的 JPG 或 PNG 图片');const buffer=Buffer.from(v.base64,'base64');if(buffer.toString('base64')!==v.base64||buffer.length>MAX_IMAGE_BYTES)fail('图片内容无效或超过500KB');const size=imageSize(buffer,v.mime),r={id:randomBytes(20).toString('hex'),project,name:String(v.name||'产品图片').replace(/[\r\n\x00-\x1f]/g,'').slice(0,120),mime:v.mime,...size,base64:v.base64,created:new Date().toISOString()};writeFileSync(resolve(dir,r.id+'.json'),JSON.stringify(r),{flag:'wx',mode:0o600});return descriptor(r);}
- function selection(project,images=[]){if(!Array.isArray(images)||images.length>4)fail('每个项目最多使用4张邮件图片');const ids=new Set();return images.map(v=>{if(!v||ids.has(v.id))fail('邮件图片重复或无效');ids.add(v.id);const r=get(v.id);if(r.project!==project)fail('邮件图片不属于此项目');if(!Array.isArray(v.types)||!v.types.length||v.types.some(t=>!types.includes(t)))fail('请选择图片适用的邮件类型');if(v.caption!==undefined&&(typeof v.caption!=='string'||v.caption.length>160))fail('图片说明最多160字');return {...descriptor(r),types:[...new Set(v.types)],caption:v.caption||''};});}
+ function selection(project,images=[]){if(!Array.isArray(images)||images.length>12)fail('每封邮件最多使用12张图片');const ids=new Set();return images.map(v=>{if(!v||ids.has(v.id))fail('邮件图片重复或无效');ids.add(v.id);const r=get(v.id);if(r.project!==project)fail('邮件图片不属于此项目');if(!Array.isArray(v.types)||!v.types.length||v.types.some(t=>!types.includes(t)))fail('请选择图片适用的邮件类型');if(v.caption!==undefined&&(typeof v.caption!=='string'||v.caption.length>160))fail('图片说明最多160字');return {...descriptor(r),types:[...new Set(v.types)],caption:v.caption||''};});}
  function attachments(project,design){return selection(project,(design?.images||[]).map(v=>({...v,types:[design.kind]}))).map(v=>{const r=get(v.id);return {...descriptor(r),base64:r.base64,cid:'itea-photo-'+r.id+'@itea.sg'};});}
  async function handle(req,res,url,actor,payload,{getState,rows,checkActor,json}){
   if(!url.pathname.startsWith('/api/mail-images'))return false;
@@ -30,7 +31,7 @@ export function createMailImages({dataDir}){
   else if(req.method==='GET'&&match){record=get(match[1]);project=record.project;}
   else throw new LarkError('图片请求无效',400);
   const state=(await getState({rows})).state,p=state.projects.find(x=>x.id===project);
-  if(!p||actor.role==='owner'&&p.owner!==actor.owner)throw new LarkError('无权使用此项目的邮件图片',403);
+  if(!p||actor.role==='owner'&&!globalThis.ProjectOwners.has(p,actor.owner))throw new LarkError('无权使用此项目的邮件图片',403);
   if(record){res.writeHead(200,{'Content-Type':record.mime,'Content-Length':Buffer.byteLength(record.base64,'base64'),'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'",'Content-Disposition':'inline'});res.end(Buffer.from(record.base64,'base64'));}
   else json(res,200,{image:upload(project,payload)});
   return true;
