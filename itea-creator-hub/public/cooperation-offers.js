@@ -27,7 +27,7 @@ function benefits(r,currency,en=false){
  const custom=en?r.benefitsEn:r.benefitsZh;if(custom)parts.push(custom);else if(en&&r.benefitsZh)parts.push(r.benefitsZh);
  if(r.vouchers)parts.push(r.vouchers+(en?' vouchers agreed':' 张约定优惠券'));return parts.join(en?'; ':'；');
 }
-function settings(base,r,currency){if(!r?.type)return {...base};return {...base,benefitsZh:benefits(r,currency),benefitsEn:benefits(r,currency,true),requirementsZh:r.requirementsZh||base.requirementsZh,requirementsEn:r.requirementsEn||base.requirementsEn,inviteDeadline:r.deadline||base.inviteDeadline,deadline:r.publishDeadline||base.deadline};}
+function settings(base,r,currency){const common={...base,benefitsZh:'',benefitsEn:'',requirementsZh:'',requirementsEn:''};if(!r?.type)return common;return {...common,benefitsZh:benefits(r,currency),benefitsEn:benefits(r,currency,true),requirementsZh:r.requirementsZh||'',requirementsEn:r.requirementsEn||'',inviteDeadline:r.deadline||base.inviteDeadline,deadline:r.publishDeadline||base.deadline};}
 function paidBody(template,r,currency){
  if(r.type!=='paid')return template;
  const notice=r.feeMode==='quote'?'请在报名表提交合作报价（'+currency+'）、包含的发布内容及费用说明。提交报价不代表合作已确认。\nPlease submit your quote in '+currency+', the deliverables covered and any fee notes in the application form. A quote does not confirm the collaboration.':'本次固定合作报酬：'+currency+' '+r.amount.toFixed(2)+'。请在报名表确认接受，合作须经负责人审核。\nFixed collaboration fee: '+currency+' '+r.amount.toFixed(2)+'. Please confirm acceptance in the application form. Your application is subject to review.';
