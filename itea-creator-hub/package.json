@@ -1,6 +1,6 @@
 {
   "name": "creator-collaboration-hub",
-  "version": "2.8.2",
+  "version": "2.8.3",
   "private": true,
   "type": "module",
   "engines": {
@@ -29,7 +29,7 @@
     "test:autofill": "node intake-autofill-tests.mjs && node intake-autofill-ui-tests.mjs",
     "test:submission": "node creator-submission-ui-tests.mjs",
     "test:performance": "node performance-tests.mjs && node read-cache-tests.mjs && node state-changes-tests.mjs",
-    "test:project-owners": "node project-owners-tests.mjs && node project-owners-read-tests.mjs && node admin-ui-tests.mjs",
+    "test:project-owners": "node project-owners-tests.mjs && node project-owners-read-tests.mjs && node admin-ui-tests.mjs && node project-workspace-permission-tests.mjs",
     "test:access": "node access-control-tests.mjs && node admin-ui-tests.mjs",
     "test:fixed-post": "node fixed-post-tests.mjs && node fixed-post-ui-tests.mjs && node tests/platform-switch.cjs",
     "test:mail-templates": "node mail-template-tests.mjs",
