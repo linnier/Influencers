@@ -125,7 +125,7 @@ const server=http.createServer(async(req,res)=>{
   if(!actor){res.setHeader('Set-Cookie','itea_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');json(res,401,{error:'账号已停用或权限已变化，请重新登录'});return;}
   await context.run({...actor,requestTimings},async()=>{
   let payload;
-  if(req.method==='POST'&&url.pathname.startsWith('/api/')){forbidden(new URL(req.headers.origin||'https://invalid').host===req.headers.host,'禁止跨站修改');let bytes=0;const chunks=[];for await(const chunk of req){bytes+=chunk.length;forbidden(bytes<=2*1024*1024,'请求过长');chunks.push(chunk);}const buffer=Buffer.concat(chunks);try{payload=JSON.parse(buffer.toString())}catch{throw Object.assign(Error('请求格式错误'),{status:400})}req[Symbol.asyncIterator]=()=>Readable.from([buffer])[Symbol.asyncIterator]();}
+  if(req.method==='POST'&&url.pathname.startsWith('/api/')){forbidden(new URL(req.headers.origin||'https://invalid').host===req.headers.host,'禁止跨站修改');let bytes=0;const chunks=[];for await(const chunk of req){bytes+=chunk.length;forbidden(bytes<=(url.pathname==='/api/mail-pdfs'?15*1024*1024:2*1024*1024),'请求过长');chunks.push(chunk);}const buffer=Buffer.concat(chunks);try{payload=JSON.parse(buffer.toString())}catch{throw Object.assign(Error('请求格式错误'),{status:400})}req[Symbol.asyncIterator]=()=>Readable.from([buffer])[Symbol.asyncIterator]();}
   if(url.pathname==='/discovery-helper.zip'){forbidden(actor.role==='admin'||actor.role==='owner','查阅账号不能使用资料卡采集助手');if(req.method!=='GET'){json(res,405,{error:'不支持该请求'});return;}sendPrepared(req,res,discoveryHelper,{'Content-Type':'application/zip','Content-Disposition':'attachment; filename=itea-profile-card-helper.zip','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return;}
   if(url.pathname==='/api/me'){json(res,200,{username:actor.username,role:actor.role,owner:actor.owner,contactVisible:actor.role!=='viewer',canExport:actor.role!=='viewer'});return;}
   if(req.method==='GET'&&url.pathname==='/api/backup/authorize-helper'){forbidden(actor.role==='admin','仅管理员可管理备份');sendPrepared(req,res,prepareAsset(readFileSync(resolve(root,'tools/itea-google-drive-authorize.ps1'))),{'Content-Type':'text/plain; charset=utf-8','Content-Disposition':'attachment; filename=itea-google-drive-authorize.ps1','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return;}
@@ -141,7 +141,7 @@ const server=http.createServer(async(req,res)=>{
    if(url.searchParams.has('revision')&&String(current.revision)!==url.searchParams.get('revision')){json(res,409,{error:'项目资料已更新，请返回项目总览刷新资料后重新生成报告'});return;}
    json(res,200,globalThis.ProjectReportCore.build(current.state,rows,input,{revision:current.revision,readAt:current.readAt}));return;
   }
-  if(url.pathname.startsWith('/api/mail-images')){const rows=await workflow.store.rows();if(await mailImages.handle(req,res,url,actor,payload,{getState:getWorkflowState,rows,checkActor,json}))return;}
+  if(url.pathname.startsWith('/api/mail-images')||url.pathname.startsWith('/api/mail-pdfs')){const rows=await workflow.store.rows();if(await mailImages.handle(req,res,url,actor,payload,{getState:getWorkflowState,rows,checkActor,json}))return;}
   if(await management.handle(req,res,url,actor,payload))return;
   if(await applicationCorrection.handle(req,res,url,actor,payload,json))return;
   if(await creatorMerge.handle(req,res,url,actor,payload,json))return;
