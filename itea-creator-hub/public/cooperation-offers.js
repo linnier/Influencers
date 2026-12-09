@@ -18,9 +18,9 @@ function clean(raw={}, {defaults={},resolve=false,allowPending=false}={}){
  if(Object.hasOwn(raw,'briefHtml')){check(typeof raw.briefHtml==='string'&&raw.briefHtml.length<=24000,'方案 Brief 最多24000字');out.briefHtml=root.ProjectBrief?root.ProjectBrief.sanitize(raw.briefHtml):raw.briefHtml;}
  for(const [key,fallback]of [['deadline',defaults.inviteDeadline],['publishDeadline',defaults.deadline]]){const v=raw[key]??'';check(typeof v==='string'&&(!v||validDate(v)),'请填写有效的报名／发布截止日期');out[key]=v||(resolve?fallback||'':'');if(resolve)check(validDate(out[key]),'请设置报名和发布截止日期，或补充项目默认日期');}
  const deadline=out.deadline||defaults.inviteDeadline,publish=out.publishDeadline||defaults.deadline;
- check(!deadline||!publish||publish>=deadline,'发布截止日期不能早于报名截止日期');
+ check(!deadline||!publish||publish>=deadline,'发布截止日期（'+publish+'）不能早于报名截止日期（'+deadline+'）');
  Object.assign(out,root.InviteSchedule.ranges(Object.fromEntries(fields.map(k=>[k,raw[k]??'']))));
- check(!out.publishEnd||!publish||out.publishEnd<=publish,'发布日期范围不能晚于发布截止日期');
+ check(!out.publishEnd||!publish||out.publishEnd<=publish,'发布日期范围不能晚于发布截止日期：当前发布结束为 '+out.publishEnd+'，实际截止为 '+publish+'。请调整发布范围，或核对方案截止日期。');
  return out;
 }
 function benefits(r,currency,en=false){

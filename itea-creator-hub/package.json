@@ -1,6 +1,6 @@
 {
   "name": "creator-collaboration-hub",
-  "version": "2.8.5",
+  "version": "2.8.6",
   "private": true,
   "type": "module",
   "engines": {
@@ -68,7 +68,7 @@
     "test:helper-membership-ui": "node helper-membership-ui-tests.mjs",
     "test:shortlist-costs": "node shortlist-cost-tests.mjs",
     "test:brief": "node project-brief-tests.mjs && node project-brief-http-tests.mjs && node brief-paste-ui-tests.mjs",
-    "test:pdf": "node pdf-attachment-tests.mjs && node pdf-attachment-http-tests.mjs"
+    "test:pdf": "node pdf-attachment-tests.mjs && node pdf-attachment-http-tests.mjs && node pdf-size-ui-tests.mjs"
   },
   "devDependencies": {
     "jsdom": "26.1.0"
