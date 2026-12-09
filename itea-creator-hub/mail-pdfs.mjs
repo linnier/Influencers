@@ -1,3 +1,4 @@
+import {createPDFOptimizer} from './pdf-optimize.mjs';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {randomBytes} from 'node:crypto';
@@ -6,7 +7,7 @@ export const MAX_PDF_BYTES=10*1024*1024;
 const fail=(message,status=400)=>{throw new LarkError(message,status);};
 export const pdfName=(project,person,kind)=>[project,...(kind==='event'?[]:[person]),kind==='event'?'Event Information':'Brief'].map(v=>String(v||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean).join('－')+'.pdf';
 export function createMailPDFs({dataDir}){
- const dir=resolve(dataDir,'mail-pdfs');mkdirSync(dir,{recursive:true});
+ const optimizer=createPDFOptimizer({dataDir}),dir=resolve(dataDir,'mail-pdfs');mkdirSync(dir,{recursive:true});
  function get(id){if(!/^[a-f0-9]{40}$/.test(id||''))fail('PDF 编号无效');try{const r=JSON.parse(readFileSync(resolve(dir,id+'.json'),'utf8'));if(r.id!==id)throw Error();return r;}catch{fail('PDF 附件不存在，请重新上传');}}
  const descriptor=r=>({id:r.id,name:r.name,bytes:r.bytes,mime:'application/pdf'});
  function owned(project,id){const r=get(id);if(r.project!==project)fail('PDF 附件不属于此项目',403);return descriptor(r);}
@@ -23,5 +24,5 @@ export function createMailPDFs({dataDir}){
   if(record){let name=url.searchParams.get('filename')||record.name;name=name.replace(/[\r\n\x00-\x1f]/g,'').slice(0,500);res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':record.bytes,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'Content-Disposition':"attachment; filename=\"Brief.pdf\"; filename*=UTF-8''"+encodeURIComponent(name)});res.end(Buffer.from(record.base64,'base64'));}
   else json(res,200,{pdf:upload(project,payload)});return true;
  }
- return {get,owned,descriptor,upload,select,compose,attachments,handle};
+ return {get,owned,descriptor,upload,select,compose,attachments,attachmentsForMail:async(project,design)=>optimizer.attachments(attachments(project,design)),handle};
 }
