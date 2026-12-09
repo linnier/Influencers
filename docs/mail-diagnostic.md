@@ -9,3 +9,7 @@ Output contains HTTP status, elapsed time, serialized request byte size, and all
 Small unauthenticated requests returning Missing access token demonstrate connectivity, not failure of the saved mailbox authorization. A successful diagnostic draft creation also does not demonstrate delivery; no real email is sent by this diagnostic.
 
 Validation: `node itea-creator-hub/mail-diagnostic-tests.mjs` from the repository root, or `node mail-diagnostic-tests.mjs` from the application directory. Tests use only injected mock services and exercise opt-in behavior, send/recipient blocking, non-disclosure and no workflow writes.
+
+## Transport comparison
+
+`--transport-probe` is diagnostic-only and does not change the running app. It uses the same Lark HTTPS endpoint and normal certificate validation, with a new connection, explicit content length, 1KiB TLS fragments and paced 1KiB writes. Progress reports bytes written locally; it does not claim the provider has accepted them. A larger plain-text draft is also tested with the default fetch transport and a 20-second budget. This mode creates at most three self-addressed unsent drafts, with no send call or invitation-state changes. Explicit environment-proxy mode is refused rather than bypassed. The alternative transport has injected-request tests for host restriction, certificate settings, complete body preservation, safe logging and cancellation. This comparison has not yet been verified on the production network.
