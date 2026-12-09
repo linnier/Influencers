@@ -1,0 +1,9 @@
+import assert from 'node:assert/strict';
+import {diagnosticFetch,diagnose} from './tools/diagnose-mail.mjs';
+const logs=[],log=v=>logs.push(v),url='https://open.larksuite.com/open-apis/mail/v1/user_mailboxes/collab%40itea.sg/drafts';let calls=0;
+const adapter=diagnosticFetch(async()=>{calls++;throw Object.assign(Error('private token should not print'),{cause:Object.assign(Error('private nested message'),{code:'UND_ERR_SOCKET'})})},{log});
+const body=JSON.stringify({raw:Buffer.from('To: collab@itea.sg\r\n\r\n').toString('base64url')});await assert.rejects(adapter(url,{method:'POST',body}),/private/);assert.deepEqual(logs[0].networkCodes,['UND_ERR_SOCKET']);assert(!JSON.stringify(logs).includes('private'));
+await assert.rejects(adapter(url+'/x/send',{method:'POST',body}),/blocked/);await assert.rejects(adapter(url,{method:'POST',body:JSON.stringify({raw:Buffer.from('To: creator@example.com\r\n\r\n').toString('base64url')})}),/must be addressed/);assert.equal(calls,1);
+let drafted=0,sent=0,updated=0;globalThis.MailDesign={html:()=>'<html></html>'};const store={get:async()=>({encrypted:'test'}),invitationRows:async()=>[{kind:'invite',status:'待发送',body:'Existing brief',project:'P',mailDesign:{files:[{id:'X'}]}}],put:async()=>updated++},mail={unseal:()=>({access_token:'SECRET',until:Date.now()+100000}),api:async()=>({}),draft:async value=>{assert.equal(value.to,'collab@itea.sg');drafted++;return 'test';},send:async()=>sent++};
+await diagnose({store,mail,log});assert.equal(drafted,0);await diagnose({store,mail,probe:true,log});assert.equal(drafted,2);assert.equal(sent,0);assert.equal(updated,0);assert(!JSON.stringify(logs).includes('SECRET'));assert(!JSON.stringify(logs).includes('Existing brief'));
+console.log('PASS diagnostic: default reads only, opt-in creates at most two self-addressed unsent drafts, send URL and other recipients blocked, no workflow writes, safe error codes without tokens or content.');
