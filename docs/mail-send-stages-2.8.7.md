@@ -1,0 +1,11 @@
+# 2.8.7 — Distinguish unsent drafts from ambiguous sends
+
+The production log only identifies an interrupted mail operation; it does not identify which provider operation failed. This release adds safe operation/status/duration/provider-code/request-ID logging without recipient, token, body or attachment content. It does not claim that the observed production failure has been conclusively traced to draft creation.
+
+Draft POST, malformed draft JSON and missing draft IDs all occur before send. They now remain manually retryable and explicitly state that mail was not sent. Actual send transport ambiguity stays blocked. Explicit provider rejection can be retried manually. The same classification applies to lifecycle notifications. A provider-acknowledged message ID is retained when persisting the success status initially fails; the application does not resend it.
+
+The previous route persisted the draft ID before invoking send. An explicit, project-authorized reconciliation action restores a legacy unknown invitation only if it has neither a draft nor a message ID and no evidence of a send-stage failure. It does not create drafts or send mail. Records with draft/message evidence remain blocked for mailbox investigation. Both confirmation and invitation digest are checked, and owner/viewer/cross-project access is enforced.
+
+Draft creation has a bounded 60-second upload budget instead of 20 seconds; send retains 20 seconds. This addresses short upload timeouts for multipart/base64 attachment payloads but cannot guarantee network delivery. Prepared invitation previews display from the acknowledged creation response without waiting for another Lark refresh. Operation messages survive background rendering.
+
+Validation: mail stage fault injection (draft transport/JSON/missing ID; send disconnect/rejection; acknowledged-send persistence failure), lifecycle draft/send classification; explicit reconciliation and no-resend invariants; UI recovery/refusal flows; authenticated HTTP permission checks; workflow/shared-mailbox/mail error/notification and original invitation regressions; optional PDF MIME/storage checks and syntax/diff checks. All provider requests mocked; no real email sent.
