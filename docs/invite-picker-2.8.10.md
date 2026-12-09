@@ -1,0 +1,7 @@
+# 2.8.10 — Creator links and sendable invitation candidates
+
+The direct invitation picker now shows each matching platform account as a homepage link with its fan count. The existing platform/fan filters still determine which accounts appear. Links reuse the established platform allowlist and profile-handle fallback, open in a new tab with noopener, preserve valid official short links, and show an explicit missing-link label when a homepage cannot be determined. Review/application links retain their existing markup and behavior.
+
+The candidate pool only includes creators with one email matching the backend's format/254-character bound and without an active blocking invitation in the current project. Missing, malformed and multi-address email records are hidden; pending/sent/uncertain invitations remain available in invitation history. Cancelled invitations can still be selected again. Counts and select-all use the same visible pool. Original platform/fan/tag/email searches, participation and recent-cooperation filters remain in place. No creator records are deleted or modified; syntax validation is not a guarantee of delivery.
+
+Validated with mounted picker tests for saved/fallback/short homepage links, escaping and unsafe URLs, invalid email variants, blocked and cancelled invites, combined filters/select-all and zero mail/data writes; original invitation, recent-cooperation, duplicate-email, tag and offer UI regressions; syntax/diff checks. This release includes the prior verified mail transport changes.

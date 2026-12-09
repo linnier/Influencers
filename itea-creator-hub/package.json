@@ -1,6 +1,6 @@
 {
   "name": "creator-collaboration-hub",
-  "version": "2.8.9",
+  "version": "2.8.10",
   "private": true,
   "type": "module",
   "engines": {
@@ -45,6 +45,7 @@
     "test:invite-duplicates": "node invite-duplicates-tests.mjs",
     "test:mail-errors": "node mail-errors-tests.mjs && node mail-send-stages-tests.mjs && node mail-transport-tests.mjs",
     "test:invite-feedback": "node invite-feedback-tests.mjs",
+    "test:invite-picker": "node invite-picker-ui-tests.mjs",
     "test:speed": "node speed-path-tests.mjs && node http-assets-tests.mjs",
     "test:subpath": "node subpath-tests.mjs",
     "test:invite-schedule": "node invite-schedule-tests.mjs",
