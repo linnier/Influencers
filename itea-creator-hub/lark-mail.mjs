@@ -1,3 +1,4 @@
+import {createMailTransport} from './mail-transport.mjs';
 import {randomBytes,createHash,createCipheriv,createDecipheriv} from 'node:crypto';
 import {LarkError} from './lark-store.mjs';
 import './public/mail-design.js';
@@ -5,7 +6,7 @@ export const MAIL_SENDER='collab@itea.sg';
 export const MAIL_SCOPES=['mail:user_mailbox:readonly','mail:user_mailbox.message:modify','mail:user_mailbox.message:send','mail:user_mailbox.message:readonly','offline_access'];
 const endpoint='https://open.larksuite.com';
 export class LarkMail{
- constructor({images,store,appId,appSecret,baseURL,fetchImpl=fetch,now=Date.now,draftTimeoutMs=120000}){Object.assign(this,{images,store,appId,appSecret,baseURL,fetch:fetchImpl,now,draftTimeoutMs});this.states=new Map();this.key=createHash('sha256').update('itea.mail.oauth.v1:'+String(appSecret||'')).digest();}
+ constructor({images,store,appId,appSecret,baseURL,fetchImpl=fetch,now=Date.now,draftTimeoutMs=120000}){Object.assign(this,{images,store,appId,appSecret,baseURL,fetch:fetchImpl,now,draftTimeoutMs});this.fetch=createMailTransport({fetchImpl});this.states=new Map();this.key=createHash('sha256').update('itea.mail.oauth.v1:'+String(appSecret||'')).digest();}
  seal(value){const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',this.key,iv);c.setAAD(Buffer.from(MAIL_SENDER));const ciphertext=Buffer.concat([c.update(JSON.stringify(value),'utf8'),c.final()]);return [iv,c.getAuthTag(),ciphertext].map(x=>x.toString('base64url')).join('.');}
  unseal(value){try{const [iv,tag,body]=value.split('.').map(x=>Buffer.from(x,'base64url')),c=createDecipheriv('aes-256-gcm',this.key,iv);c.setAAD(Buffer.from(MAIL_SENDER));c.setAuthTag(tag);return JSON.parse(Buffer.concat([c.update(body),c.final()]).toString('utf8'))}catch{throw new LarkError('邮箱授权已失效，请重新连接 Lark 邮箱',409)}}
  callbackURL(){if(!this.baseURL?.startsWith('https://'))throw new LarkError('请配置 PUBLIC_BASE_URL 为网站固定 HTTPS 地址',409);return this.baseURL+'/auth/lark-mail/callback';}
