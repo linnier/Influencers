@@ -38,9 +38,21 @@ try{
  click('[data-offer-remove=P3]');await wait(()=>d.querySelector('#projectOfferModal'));click('#projectOfferModal [data-confirm]');await wait(()=>!d.querySelector('#projectOfferModal')&&!d.querySelector('[data-offer-select=P3]'));
  click('[data-offer-add]');await wait(()=>d.querySelector('[data-pick=P3]'));click('[data-pick=P3]');click('#projectOfferModal [data-confirm]');await wait(()=>!d.querySelector('#projectOfferModal')&&d.querySelector('[data-offer-select=P3]'),'re-add tombstone');
  click('[data-offer-person=P3]');await wait(()=>d.querySelector('[data-offer-form]'));input('#projectOfferModal [name=type]','paid');input('#projectOfferModal [name=feeMode]','quote');input('#projectOfferModal [name=vouchers]','2');input('#projectOfferModal [name=benefitsZh]','双人体验');click('#projectOfferModal [data-confirm]');await wait(()=>!d.querySelector('#projectOfferModal'));
- click('[data-offer-select=P1]');click('[data-offer-select=P3]');click('[data-offer-prepare]');await wait(()=>d.querySelector('#planInvites'));
- assert(d.querySelector('[data-invite-select=P1]').checked);assert(d.querySelector('[data-invite-select=P3]').checked);
- input('[data-offer-scheme]','');click('#planInvites');await wait(()=>d.querySelector('#inviteOverlay [data-confirm]'),'individual preview');assert.equal(sends,0);assert(d.querySelector('#inviteOverlay').textContent.includes('person1@example.com'));click('#inviteOverlay [data-close]');
+ // Explicit shortlist invitations retain saved rights even when the picker has another scheme.
+ click('[data-offer-select=P1]');click('[data-offer-select=P3]');click('[data-offer-prepare]');await wait(()=>d.querySelector('[data-invite-remove-invalid]'));
+ assert(d.querySelector('#projectOfferModal').textContent.includes('合作费尚未确认'));
+ assert(d.querySelector('#projectOfferModal [data-confirm]').disabled);
+ assert(!d.querySelector('#projectOfferModal [data-offer-scheme]'));
+ assert(!d.querySelector('#planInvites'),'Stay out of discovery filters');
+ assert.equal((await flow.store.rows()).filter(r=>r.kind==='invite').length,0);
+ click('[data-invite-remove-invalid]');assert.equal(d.querySelectorAll('[data-invite-remove]').length,1);
+ click('#projectOfferModal [data-confirm]');await wait(()=>d.querySelector('#inviteOverlay [data-confirm]')&&!d.querySelector('#projectOfferModal'));
+ records=await flow.store.rows();const direct=records.find(r=>r.kind==='invite'&&r.person==='P1');
+ assert.equal(direct.source,'shortlist');assert.equal(direct.reward.amount,150);assert.equal(direct.reward.vouchers,4);assert.equal(sends,0);
+ assert.equal(records.find(r=>r.kind==='project-selection'&&r.person==='P3').offer.feeMode,'quote','Removing from this batch does not remove preselection');
+ click('#inviteOverlay [data-close]');
+ // Quotation invitations remain available through the original discovery workflow.
+ click('[data-invite-tab="筛选邀约"]');await wait(()=>d.querySelector('#planInvites'));input('[data-offer-scheme]','');click('[data-invite-select=P3]');click('#planInvites');await wait(()=>d.querySelector('#inviteOverlay [data-confirm]'),'individual preview');assert.equal(sends,0);assert(d.querySelector('#inviteOverlay').textContent.includes('person3@example.com'));click('#inviteOverlay [data-close]');
  records=await flow.store.rows();const inv=records.find(r=>r.kind==='invite'&&r.person==='P3');assert.equal(inv.reward.amount,null);assert.equal(inv.reward.vouchers,2);
  const result=await (await fetch('/api/workflow')).json(),link=result.rows.find(r=>r.id===inv.id).link,publicHTML=readFileSync('public/apply.html','utf8').replace(/<script src="([^"]+)"><\/script>/g,(_,path)=>'<script>'+readFileSync('public'+path,'utf8')+'</script>');
  publicDom=new JSDOM(publicHTML,{url:link,runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){w.fetch=fetch;}});const pd=publicDom.window.document;
@@ -49,5 +61,5 @@ try{
  click('[data-invite-tab="报名审核"]');await wait(()=>d.querySelector('[data-review]'));click('[data-review]');assert.equal(d.querySelector('#reviewAmount').value,'230');assert(d.querySelector('#inviteOverlay').textContent.includes('原始报价'));d.querySelector('#reviewChecked').checked=true;click('#inviteOverlay [data-confirm]');await wait(()=>!d.querySelector('#inviteOverlay'));
  click('[data-project-view="合作管理"]');await wait(()=>d.querySelector('[data-edit-agreement=P3]'));click('[data-edit-agreement=P3]');await wait(()=>d.querySelector('#projectOfferModal [data-offer-form]'));input('#projectOfferModal [name=amount]','200');input('#projectOfferModal [name=vouchers]','5');click('#projectOfferModal [data-confirm]');await wait(()=>d.querySelector('[data-agreement-checked]'));d.querySelector('[data-agreement-checked]').checked=true;click('#projectOfferModal [data-confirm]');await wait(()=>!d.querySelector('#projectOfferModal'));
  records=await flow.store.rows();const app=records.find(r=>r.kind==='application'&&r.person==='P3');assert.equal(app.reward.amount,200);assert.equal(app.reward.vouchers,5);assert.equal(app.quote.amount,230);assert.equal(records.find(r=>r.kind==='notification'&&r.change).status,'待发送');assert.equal(sends,0);assert.deepEqual(errors,[]);
- console.log('PASS production UI: create dated scheme; scheme choice without batch preassignment; persistent shortlist add/remove/re-add; quote personal offer; shortlist to original invitation selection; no send before confirmation; live public quote form; original quote review; confirmed agreement adjustment and pending notification; no real mail or runtime errors.');
+ console.log('PASS production UI: create dated scheme; scheme choice without batch preassignment; persistent shortlist add/remove/re-add; quote personal offer; shortlist direct invitation with original confirmed rights, pending quote blocking/removal, original quotation invitations; no send before confirmation; live public quote form; original quote review; confirmed agreement adjustment and pending notification; no real mail or runtime errors.');
 }finally{publicDom?.window.close();dom.window.close();db.close();}
