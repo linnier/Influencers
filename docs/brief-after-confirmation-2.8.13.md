@@ -1,0 +1,9 @@
+# 2.8.13 — Send Brief after collaboration confirmation
+
+New invitation emails retain benefits, publishing requirements and the application button but do not attach Event Information or the creator's Brief. Planning stores the exact project-owned PDF descriptors separately from the outgoing invitation design; application records inherit that immutable snapshot. When collaboration approval creates the confirmation notice, the existing lifecycle attaches those saved PDFs with the project title and creator name. Editing the project's attachments or scheme after invitation planning cannot switch that creator's documents. Projects without PDFs require no upload and receive no attachment copy. Legacy inline Briefs also wait until confirmation; ordinary voucher and reminder notices remain unchanged.
+
+The project PDF screen explains the timing and defaults its preview to collaboration confirmation. Switching the preview to invitation shows the original branded email without PDF links or attachment instructions. Existing historical and already-generated invitation records keep their reviewed content; cancel and recreate an old pending invitation if it should use the new attachment timing. Existing automatic-confirmation notification settings remain in force.
+
+Validation covers production HTTP planning → public application → owner review → confirmation notification, original PDF snapshots despite later upload/scheme edits, per-project permissions and actual file downloads, optional no-PDF invitations, legacy inline Brief confirmation, parsed confirmation MIME, upload preview switching, and original invitation/shortlist/lifecycle/send-stage regressions. Tests send no real email. A pre-existing privacy assertion was made independent of random application-token digits.
+
+Deployment: update the mounted checkout and restart the existing `itea-creator-migration` container. No database migration, re-upload or dependency change is required.
