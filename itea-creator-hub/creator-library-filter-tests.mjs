@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import {appHTML,fixtureState} from './role-workspace-fixture.mjs';
+import {JSDOM,VirtualConsole} from 'jsdom';
+const calls=[],errors=[],state=fixtureState(),vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
+const fetch=async(path,opt={})=>{calls.push({path,opt});const data=path==='/api/me'?{username:'team',role:'admin',canExport:true}:path==='/api/state'?{state,revision:1}:path==='/api/connection'?{mode:'sqlite',configured:true}:path==='/api/workflow'?{ready:true,rows:[],mail:{connected:true}}:path.startsWith('/api/lifecycle')?{settings:null,intakes:[],notifications:[],reports:[],reminders:[]}:{};return {ok:true,status:200,json:async()=>structuredClone(data)};};
+const dom=new JSDOM(appHTML(),{url:'https://creator.test/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){w.fetch=fetch;w.scrollTo=()=>{};w.setInterval=()=>0;}}),w=dom.window,d=w.document;
+for(let n=0;n<500&&!d.querySelector('.overview-stats');n++)await new Promise(r=>setTimeout(r,5));assert(d.querySelector('.overview-stats'));
+const go=tab=>w.eval('tab='+JSON.stringify(tab)+';render();'),click=selector=>{assert(d.querySelector(selector),selector);d.querySelector(selector).click();};
+const input=(name,value)=>{d.querySelector('#creatorLibraryFilterForm [name='+name+']').value=value;},apply=()=>d.querySelector('#creatorLibraryFilterForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true})),change=(id,value)=>{d.getElementById(id).value=value;d.getElementById(id).dispatchEvent(new w.Event('change',{bubbles:true}));},ids=()=>[...d.querySelectorAll('#main [data-edit-person]')].map(e=>e.dataset.editPerson),reset=()=>click('[data-library-filter-reset]');
+try{
+ w.eval("accounts.push({id:'TK1',person:'D1',platform:'TikTok',handle:'alice_tk',url:'',fans:700000});people.push({id:'D3',name:'No mail',tag:'旅行、内容优质',region:'MY',owner:'Amy',email:'',itea:'',contact:'',notes:''},{id:'D4',name:'Invalid mail',tag:'',region:'',owner:'Ben',email:'a@example.test;b@example.test',itea:'',contact:'',notes:''});accounts.push({id:'A3',person:'D3',platform:'Instagram',handle:'no_mail',url:'',fans:0},{id:'A4',person:'D4',platform:'Instagram',handle:'bad_mail',url:'',fans:null});");go('达人库');
+ assert.equal(ids().length,5);const total=d.querySelector('[data-library-stat="达人总数"] strong').textContent;assert.equal(total,'4');
+ input('min','12000');input('max','12000');apply();assert.deepEqual(ids(),['A1']);assert.equal(d.querySelector('[data-library-stat="达人总数"] strong').textContent,total,'Full-library statistics stay unchanged');
+ reset();input('min','0');input('max','0');apply();assert.deepEqual(ids(),['A3'],'Zero is known; unknown fans do not match ranges');
+ input('min','5');input('max','1');apply();assert(d.querySelector('[data-library-filter-error]').textContent.includes('不能大于'));assert.deepEqual(ids(),['A3'],'Invalid range preserves previous applied filters');
+ reset();input('min','1.5');apply();assert(d.querySelector('[data-library-filter-error]').textContent.includes('非负整数'));
+ reset();input('tag','tag:旅行');apply();assert.deepEqual(ids(),['A2','A3'],'Exact tag across different delimiters');input('region','region:MY');apply();assert.deepEqual(ids(),['A3']);input('email','valid');apply();assert.deepEqual(ids(),[]);
+ reset();input('email','filled');apply();assert.deepEqual(ids(),['A1','A2','TK1','A4']);input('email','valid');apply();assert.deepEqual(ids(),['A1','A2','TK1']);input('email','invalid');apply();assert.deepEqual(ids(),['A4']);input('email','missing');apply();assert.deepEqual(ids(),['A3']);
+ reset();input('tag','missing');input('region','missing');apply();assert.deepEqual(ids(),['A4']);
+ reset();change('platform','Instagram');input('min','500000');apply();assert.deepEqual(ids(),[],'TikTok fans must not match the creator Instagram account');change('platform','TikTok');assert.deepEqual(ids(),['TK1']);
+ reset();change('platform','');change('owner','Amy');input('tag','tag:旅行');apply();assert.deepEqual(ids(),['A3']);reset();assert.equal(d.getElementById('owner').value,'Amy','Reset clears only added filters');change('owner','');
+ change('project','P');input('min','12000');apply();assert.deepEqual(ids(),['A1'],'Combine existing project/account scope');change('project','');reset();
+ // Bound values and unusual tag/region text remain escaped in form options.
+ w.eval("people.push({id:'ESC',name:'Escaped',owner:'Amy',tag:'<img src=x onerror=bad()>',region:'<svg onload=bad()>',email:'',itea:'',contact:'',notes:''});accounts.push({id:'ESC-A',person:'ESC',platform:'Instagram',handle:'escaped',url:'',fans:1});");go('达人库');assert(!d.querySelector('#creatorLibraryFilterForm img,#creatorLibraryFilterForm svg'));
+ w.eval("for(let i=0;i<55;i++){people.push({id:'N'+i,name:'Extra '+i,owner:'Amy',tag:'Extra',region:'SG',email:'',itea:'',contact:'',notes:''});accounts.push({id:'NA'+i,person:'N'+i,platform:'Instagram',handle:'extra'+i,url:'',fans:5});}render();");click('#nextCreators');assert(d.getElementById('prevCreators')&&!d.getElementById('prevCreators').disabled);input('email','invalid');apply();assert.deepEqual(ids(),['A4']);assert(d.getElementById('prevCreators').disabled,'Changing filters returns to first page');
+ go('项目管理');assert(!d.getElementById('creatorLibraryFilterPanel'),'Only shown in creator library');go('达人库');assert.equal(d.querySelector('[name=email]').value,'invalid','Returning keeps applied filters');
+ assert.equal(calls.filter(c=>c.opt?.method==='POST').length,0,'Filtering never writes data or sends mail');assert.deepEqual(errors,[]);
+ console.log('PASS creator library: combined existing filters, platform-account fans and exact/zero/unknown boundaries, range errors preserve results, tag/region/missing values and escaping, valid/filled/missing/invalid email, full-library counts, pagination/reset, tab isolation and no writes/mail.');
+}finally{dom.window.close();}
