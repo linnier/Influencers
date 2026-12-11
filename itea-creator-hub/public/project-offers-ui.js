@@ -138,8 +138,23 @@ async function directInvite(p,ids){
 
 async function planVersions(p,ids){if(ids.some(id=>accountDrafts.has(selectionKey(p,id))))throw Error('请先保存合作账号，再准备邀约');const d=await load(p);return Object.fromEntries(d.selections.filter(r=>ids.includes(r.person)&&r.phase==='预选').map(r=>[r.person,r.version]));}
 async function editAgreement(p,id){
- const lifecycle=await api('/api/lifecycle?project='+encodeURIComponent(p.id)),old=lifecycle.agreements?.find(a=>a.person===id),live=collabs.filter(c=>c.project===p.id&&c.person===id&&(c.confirmed||c.confirmedUnknown)&&!['已取消','未选中'].includes(c.stage));
- if(!live.length)throw Error('该达人没有当前有效合作');
+ if(!canEdit(p))throw Error('当前账号无权修改此项目权益');
+ const live=collabs.filter(c=>c.project===p.id&&c.person===id&&(c.confirmed||c.confirmedUnknown)&&!['已取消','未选中'].includes(c.stage));
+ const waiting=modal(person(id)?.name+' · 个人权益与通知','<p role="status">正在读取本项目合作资料，请稍候…</p>');
+ let lifecycle;
+ try{
+  if(!live.length){
+   const records=await root.InviteWorkflow.personRecords(p,id);if(!waiting.isConnected)return;
+   const app=records.applications.find(a=>['待审核','审核保存中'].includes(a.status)),inv=records.invites.filter(i=>i.status!=='已取消发送').sort((a,b)=>String(b.created||'').localeCompare(String(a.created||'')))[0],offer=app?.reward||inv?.reward;
+   const box=modal(person(id)?.name+' · 合作待确认','<p class="notice">该达人尚未确认合作。已提交报名的，请先审核报名；尚未报名的，可查看原邀约或打开合作资料核对进度。</p><p>报名状态：'+escape(app?.status||(records.applications.length?records.applications[0].status:'尚未收到报名'))+'</p><p>邀约状态：'+escape(inv?.status||'尚无有效邀约记录')+'</p>'+(offer?'<h4>原邀约／报名权益</h4><p>'+escape(offer.type?C.benefits(offer,p.currency):FeeOverview.money(offer.amount,p.currency)+' · '+offer.vouchers+' 张券')+'</p><p>'+escape(dates(offer,p))+'</p>':'<p>尚未记录邀约权益。</p>')+'<p><button type="button" class="primary" data-pending-workflow>'+ (app?'审核报名':inv?'查看邀约与报名':'打开邀约与报名')+'</button></p><div data-pending-cooperations></div><small>核对资料不会自动确认合作或发送邮件。修改合作阶段请先核实达人回复。</small>');
+   box.querySelector('[data-pending-workflow]').onclick=()=>{box.remove();root.ProjectWorkflow.openPersonWorkflow(p.id,id).catch(e=>notify(e.message));};
+   const rows=collabs.filter(c=>c.project===p.id&&c.person===id&&!['已取消','未选中'].includes(c.stage)),container=box.querySelector('[data-pending-cooperations]');
+   for(const c of rows){const button=document.createElement('button');button.type='button';button.textContent='合作资料 · '+(accounts.find(a=>a.id===c.account)?.platform||c.account);button.onclick=()=>{const original=[...document.querySelectorAll('[data-edit-collab]')].find(b=>b.dataset.editCollab===c.id);if(original){box.remove();original.click();}else box.querySelector('[data-offer-error]').textContent='合作资料已变化，请关闭后刷新页面。';};container.append(button);}
+   return;
+  }
+  lifecycle=await api('/api/lifecycle?project='+encodeURIComponent(p.id));if(!waiting.isConnected)return;
+ }catch(e){if(waiting.isConnected)waiting.querySelector('[data-offer-error]').textContent=e.message;return;}
+ const old=lifecycle.agreements?.find(a=>a.person===id);
  const pending=lifecycle.pendingOfferChanges?.find(c=>c.person===id);
  if(pending){modal('核对并完成上次权益保存','<p>上次保存尚未完成。保留原调整内容，核对后完成保存，不会自动发送邮件。</p><p>'+escape(C.summary(pending.offer,p.currency))+'</p>'+(pending.notice?MailDesign.panel(pending.notice):''),async box=>{await api('/api/lifecycle/agreement-save',{project:p.id,id:pending.id,person:id,offer:pending.offer,digest:pending.digest,changeId:pending.changeId,confirm:true});box.remove();await loadData(true);await root.InviteWorkflow.refresh();await root.LifecycleUI.refresh(p);notify('已完成上次权益保存。待发送通知请在邮件通知核对。');},'按原内容完成保存');return;}
  const amount=old?.reward.amount??(live.some(c=>typeof c.agreedPrice==='number')?live.reduce((n,c)=>n+(c.agreedPrice||0),0):null),raw={...old?.reward,type:old?.reward.type||(amount>0?'paid':'mutual'),feeMode:'fixed',amount,vouchers:old?.reward.vouchers??0};
@@ -150,7 +165,7 @@ async function editAgreement(p,id){
    await api('/api/lifecycle/agreement-save',{...request,offer:prepared.offer,digest:prepared.digest,changeId:prepared.changeId,confirm:true});review.remove();await loadData(true);await root.InviteWorkflow.refresh();await root.LifecycleUI.refresh(p);notify('权益已保存，通知待发送。请到“邮件通知”核对并确认发送。');
   },'保存权益并准备通知');
  },'检查权益与通知');
- bindEditor(box);const mode=box.querySelector('[name=feeMode]');mode.value='fixed';mode.disabled=true;mode.dispatchEvent(new Event('change'));
+ box.dataset.project=p.id;bindEditor(box);const mode=box.querySelector('[name=feeMode]');mode.value='fixed';mode.disabled=true;mode.dispatchEvent(new Event('change'));
 }
 function schemesHTML(p){const d=pending(p);if(!d)return '<p>正在读取合作方案…</p>';if(!canEdit(p))return '<p>合作方案由项目负责人管理。</p>';return '<div class="flow-head"><h3>合作方案</h3><button type="button" data-offer-new>新建方案</button></div><p>按达人类型维护权益、拍摄方向与参考图。发邀约时选择方案，无需逐位填写。</p>'+table(['方案名称','合作权益','截止日期','补充 Brief','操作'],d.schemes.map(s=>[escape(s.name),escape(C.summary(s.offer,p.currency)),escape(dates(s.offer,p)),s.offer.briefHtml?'已填写':'未填写','<button type="button" data-scheme-edit="'+escape(s.id)+'">编辑方案</button>']));}
 async function planOptions(p){const d=await load(p),selector=document.querySelector('[data-offer-scheme]'),id=selector?selector.value:(schemeChoice.get(p.id)||''),scheme=d.schemes.find(s=>s.id===id);if(id&&!scheme)throw Error('方案已变化，请刷新后重新选择');return {briefVersion:d.brief?.version||0,...(scheme?{scheme:scheme.id,schemeVersion:scheme.version}:{})};}

@@ -1,0 +1,7 @@
+# 2.8.15 — Personal rights button for pending cooperation
+
+The cooperation-management table displayed “个人权益与通知” for both pending and confirmed rows, but its handler fetched lifecycle data and then required a confirmed cooperation. Pending rows therefore failed with a notification outside the current scroll position, making the button appear unresponsive. Both states now immediately open a loading dialog and keep read errors in that dialog.
+
+Pending rows show current invitation/application status and original recorded benefits. An existing pending application opens the original application review; otherwise an invitation opens its original read-only mail/status preview. The original cooperation-data editor is also accessible for each platform account. These actions never automatically confirm cooperation or send mail. The confirmed agreement editor remains in use for confirmed rows, with the project context set before binding dates and optional PDF controls.
+
+Validation: production app UI integration exercises pending rows with no invitation, original cooperation editing, pending invitations, received applications and their original review UI, confirmed agreement editing, effective dates/PDF project context, no implicit cooperation state changes and no mail sends. Existing offer, shortlist/direct-invitation, invitation UI and library-filter regressions pass. No backend migration, dependency changes or changes to sent/unknown mail statuses are required.
