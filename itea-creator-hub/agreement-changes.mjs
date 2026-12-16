@@ -19,7 +19,7 @@ export async function agreementChange({path,v,p,rows,current,store,saveState,val
  const digest=hash([a.id,a.reward,a.offerVersion||0,offer,current.revision,settings,issued,...(direct?[true,v.confirmed]:[]),rows.filter(r=>r.project===p.id&&r.person===a.person&&['report','issue','issue-completion'].includes(r.kind)).map(r=>{const clean={...r};delete clean._record;return clean;})]),at=new Date().toISOString();
  if(path==='agreement-preview'){
   check(!a.offerPending,'上次权益保存尚未完成，请按原内容核查后重试',409);
-  return {offer,digest,changeId:randomBytes(20).toString('hex'),notice:await preview({...a,reward:offer},next,rows)};
+  return {offer,digest,changeId:randomBytes(20).toString('hex'),notice:await preview({...a,reward:offer,offerVersion:(a.offerVersion||0)+1},next,rows)};
  }
  check(v.confirm===true&&typeof v.changeId==='string'&&/^[a-f0-9]{40}$/.test(v.changeId),'请先预览并确认权益调整');
  const auditID='OFFER_CHANGE_'+v.changeId,noticeID='OFFER_NOTICE_'+v.changeId,oldAudit=rows.find(r=>r.id===auditID),notice=rows.find(r=>r.id===noticeID);
@@ -37,7 +37,7 @@ export async function agreementChange({path,v,p,rows,current,store,saveState,val
   if(!a.offerPending)await store.put({...a,offerPending:v.changeId},{rows});
  }else{
   check(digest===v.digest,'合作记录、模板或项目资料已变化，请重新预览',409);
-  const prepared=await preview({...a,reward:offer},next,rows);
+  const prepared=await preview({...a,reward:offer,offerVersion:(a.offerVersion||0)+1},next,rows);
   await store.put({id:auditID,kind:'offer-change',project:p.id,person:a.person,application:a.id,before:globalThis.CooperationOffers.publicReward(a.reward),after:offer,notice:prepared,...(direct?{direct:true,confirmed:v.confirmed}:{}),beforeBusiness:shape(cs),afterBusiness:shape(targets),digest,created:at,by:reviewer(),status:'保存中'},{rows});
   await store.put({id:noticeID,kind:'notification',project:p.id,person:a.person,type:'confirmed',...prepared,status:'等待权益保存',created:at,attempts:0,change:v.changeId},{rows});
   await store.put({...a,offerPending:v.changeId},{rows});
