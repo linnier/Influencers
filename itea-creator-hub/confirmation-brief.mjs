@@ -21,7 +21,7 @@ export function refreshConfirmationBrief({notice,agreement,rows,state,images}){
  const project=state.projects.find(p=>p.id===notice.project),who=state.people.find(p=>p.id===notice.person);
  const options=latestBriefOptions({agreement:{...agreement,pdfFiles:agreement?.pdfFiles??notice.mailDesign?.files},rows,project:notice.project,person:notice.person,source:notice.briefSource});
  let body=notice.body;for(const note of notes)body=body.replace(note+'\n\n','').replace('\n\n'+note,'').replace(note,'');
- const {brief,files,...base}=notice.mailDesign||{};
+ const {brief,files,...base}=notice.mailDesign||globalThis.MailDesign.snapshot('confirmed','',0);
  if(brief?.text)body=body.replace('\n\n'+brief.text+'\n\n','\n\n');
  const design={...base,kind:'confirmed',images:(base.images||[]).filter(im=>!im.inlineBrief)};
  const composed=withBrief({body,design,rows,project:notice.project,...options,images,projectName:project?.name||notice.project,personName:who?.name||notice.person});

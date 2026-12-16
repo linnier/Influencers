@@ -88,7 +88,7 @@ accountsManager=createAccounts({store:workflow.store,administratorAccess});
 const management=createAdminManagement({store:workflow.store,accounts:accountsManager,readRaw,saveRaw,validate,checkActor,administratorAccess});
 let backups;try{backups=createBackups({dataDir,collect:createBackupSource({lark,store:workflow.store,db,dataDir,build:JSON.parse(readFileSync(resolve(root,'package.json'),'utf8')).version})});}
 catch{console.error('Backup initialization failed: check backup directory permissions; business service remains available');backups={close(){},async handle(req,res,url,actor,payload,json){if(!url.pathname.startsWith('/api/backup'))return false;forbidden(actor.role==='admin','仅管理员可管理备份');json(res,503,{error:'备份组件暂不可用，请核查备份目录权限；不影响业务资料'});return true;}};}
-const lifecycle=createLifecycle({reviewer:()=>context.getStore()?.username||'team',store:workflow.store,mail:workflow.mail,getState:getWorkflowState,saveState:saveWorkflowState,validate:validateView,key:process.env.LARK_APP_SECRET||password||'local-workflow-development',baseURL:process.env.PUBLIC_BASE_URL||process.env.RENDER_EXTERNAL_URL,authorizeMutation:authorizeCurrent});
+const lifecycle=createLifecycle({runInBackground:work=>context.run({role:'system'},work),reviewer:()=>context.getStore()?.username||'team',store:workflow.store,mail:workflow.mail,getState:getWorkflowState,saveState:saveWorkflowState,validate:validateView,key:process.env.LARK_APP_SECRET||password||'local-workflow-development',baseURL:process.env.PUBLIC_BASE_URL||process.env.RENDER_EXTERNAL_URL,authorizeMutation:authorizeCurrent});
 hooks.authorize=authorizeCurrent;hooks.confirmed=lifecycle.confirmed;hooks.issued=lifecycle.issued;
 const searchService=createSearchProvider({store:workflow.store,checkActor,secret:process.env.LARK_APP_SECRET||password,envKey:process.env.BRAVE_SEARCH_API_KEY||''});
 const getCandidateDirectory=async({rowsPromise}={})=>{const [raw,rows]=await Promise.all([lark?lark.readDirectory():readRaw({coalesce:true,browse:true}),rowsPromise||workflow.store.rows({coalesce:true})]);return {...raw,state:visibleState(raw.state,rows)}};
@@ -101,6 +101,8 @@ const updateDiscoveryBinding=async(expectedRevision,build)=>{
 const discovery=createDiscovery({getCandidatesState:getCandidateDirectory,store:workflow.store,getState:getWorkflowState,saveState:saveWorkflowState,updateBindingState:updateDiscoveryBinding,validate:validateView,checkActor,searchService});
 const creatorMerge=createCreatorMerge({store:workflow.store,getState:getWorkflowState,saveState:saveWorkflowState,validate:validateView,checkActor});
 const applicationCorrection=createApplicationCorrection({store:workflow.store,getState:getWorkflowState,saveState:saveWorkflowState,validate:validateView,checkActor});
+void lifecycle.resumeQueuedConfirmations().catch(e=>console.error('确认邮件恢复检查未完成：'+e.message));
+const confirmationTimer=setInterval(()=>void lifecycle.drainQueuedConfirmations().catch(e=>console.error('确认邮件后台处理未完成：'+e.message)),60000);confirmationTimer.unref();
 const reminderTimer=process.env.DISABLE_AUTOMATIC_REMINDERS==='true'?null:setInterval(()=>void lifecycle.tick(),60000);reminderTimer?.unref();
 const server=http.createServer(async(req,res)=>{
  const requestStarted=Date.now(),requestTimings={},rawPath=(req.url||'').split('?')[0],timingRoute=appBase&&rawPath.startsWith(appBase+'/')?rawPath.slice(appBase.length):rawPath;
