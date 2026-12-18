@@ -4,6 +4,9 @@ const personal=()=>({key:'personal',label:'单独权益',personal:true});
 // Use the original invitation's allocation, never another person's scheme or its current prices.
 function classify(a,rows=[]){
  const scoped=rows.filter(r=>r.project===a.project),invite=scoped.find(r=>r.kind==='invite'&&r.id===a.invite),source=a.briefSource||invite?.briefSource,name=text(a.schemeName||a.offerGroup||invite?.offerGroup),reward=a.reward||{},original=invite?.reward||{};
+ // Explicit report-category corrections take precedence without changing the original source of rights or Brief.
+ if(a.benefitCategory?.kind==='personal')return personal();
+ if(a.benefitCategory?.kind==='scheme'&&a.benefitCategory.id){const assigned=a.benefitCategory,scheme=scoped.find(r=>r.kind==='offer-scheme'&&r.id===assigned.id);return {key:'scheme:'+JSON.stringify(assigned.id),label:text(scheme?.name)||text(assigned.name)||'已删除方案',personal:false};}
  const quoted=original.feeMode==='quote',expected=quoted?a.quote:original.amount,adjusted=cash(reward.amount)&&cash(expected)&&Math.round(reward.amount*100)!==Math.round(expected*100)||vouchers(reward.vouchers)&&vouchers(original.vouchers)&&reward.vouchers!==original.vouchers;
  if(a.kind==='cooperation-agreement'||a.personalized===true||Number(a.offerVersion)>0||adjusted||['personal','agreement'].includes(source?.kind)||/已单独调整/.test(name))return personal();
  let id=text(source?.kind==='scheme'?source.id:a.schemeId),label=name;
