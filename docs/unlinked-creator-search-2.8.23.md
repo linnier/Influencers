@@ -1,0 +1,9 @@
+# 2.8.23 — Find coupon-account owners without platform accounts
+
+The creator library previously rendered and counted filtered results only through platform accounts. A person with a saved itea coupon account but no linked social account could trigger the merge ownership guard yet produce zero directory search results.
+
+A nonempty library search now also shows matching accountless people in a separate read-only section with name, stable person ID, itea coupon account, email/contact, owner and tags/region. The filtered creator count includes those people while the social-account count stays zero; full-library totals are unchanged. Matching respects query, owner, project and advanced person filters. A platform or follower-range constraint excludes accountless people because their platform/follower values are unknown. Results are capped at 50 visible rows with an instruction to narrow the query. Default blank-search account tables and pagination are unchanged. Existing backend contact redaction still applies.
+
+The merge guard remains enforced and now includes the conflicting coupon number and each third person's name/ID and whether it has platform accounts. The preview's loading placeholder is cleared on failure, and same-name source options include IDs and coupon values. None of these reads transfers an account, clears a coupon number, approves cooperation or sends mail.
+
+Validation: directory DOM tests reproduce coupon/name/email searches for accountless people, verify counters, filters and escaped content without writes; existing library filter and creator-cost tests pass. Merge integration verifies a third accountless owner is named, still blocks merging and causes no state/workflow changes. Existing merge recovery/rights/financial guards, successful-review feedback, syntax and diff checks pass. No data migration or new dependency required.
