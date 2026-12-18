@@ -1,0 +1,9 @@
+# 2.8.22 — Immediate, visible single-review acknowledgement
+
+Single application review previously closed its modal immediately after an HTTP success, waited for three sequential refreshes, then wrote its result below the entire invitation/application list. A slow refresh left no visible acknowledgement; even a completed message could be far offscreen.
+
+The review now accepts only explicit confirmed/declined server statuses, updates the cached row from an authoritative response snapshot, and immediately shows the named result above the application status categories. The receipt remains across renders and offers a shortcut to confirmed applications. It distinguishes saved cooperation from queued or incomplete confirmation mail; it never claims email delivery. Server responses include the already-saved application's person, status, agreed cash/vouchers and scheme category, including idempotent replies, so stale form values cannot replace actual agreed rights.
+
+Business, workflow and mail-status refreshes run independently after acknowledgement. A slow/failed refresh changes a separate refresh message and never turns a saved confirmation into a failed one. Results are kept per project for the current session. Unknown responses still lock repeat confirmation/rejection and allow close/reconciliation. A concurrently declined application is labelled as declined, not confirmed.
+
+Validation: actual workflow/DOM tests block refresh after a successful save and verify immediate acknowledgement, list placement, actual rights, confirmed-list navigation, persistence after refresh failure, concurrent rejection, idempotent rights and no duplicate POST/cooperation/mail. Lost-response, application-category, benefit-summary, deferred-mail and invitation regressions plus syntax/diff checks cover existing behavior. No business migration, extra automatic confirmation or resend is introduced.
