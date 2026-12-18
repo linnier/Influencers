@@ -66,7 +66,7 @@ export class WorkflowStore{
  }
  async invitationRows({project='',force=false}={}){
   if(typeof project!=='string'||project.length>80||/[\r\n]/.test(project))throw new LarkError('项目参数无效',400);
-  const kinds=['project-team','invite','application','issue','issue-completion','report','offer-scheme','project-selection','project-brief','cooperation-agreement'],select=rows=>rows.filter(r=>r.id==='MAIL_AUTH'||kinds.includes(r.kind)&&(!project||r.project===project));
+  const kinds=['benefit-category','project-team','invite','application','issue','issue-completion','report','offer-scheme','project-selection','project-brief','cooperation-agreement'],select=rows=>rows.filter(r=>r.id==='MAIL_AUTH'||kinds.includes(r.kind)&&(!project||r.project===project));
   if(!this.lark||this.invitationFiltersUnsupported)return select(await this.rows({coalesce:true,browse:true,force}));
   this.invitationCache??=new Map();this.invitationFlights??=new Map();
   if(force)this.rowsEpoch++;
