@@ -64,26 +64,26 @@ export class WorkflowStore{
   }
   try{return structuredClone(await this.observeRead(flight.promise));}finally{if(ownsFlight&&this.managementFlight===flight)this.managementFlight=null;}
  }
- async invitationRows({project='',force=false}={}){
+ async invitationRows({project='',force=false,progress=false}={}){
   if(typeof project!=='string'||project.length>80||/[\r\n]/.test(project))throw new LarkError('项目参数无效',400);
-  const kinds=['benefit-category','project-team','invite','application','issue','issue-completion','report','offer-scheme','project-selection','project-brief','cooperation-agreement'],select=rows=>rows.filter(r=>r.id==='MAIL_AUTH'||kinds.includes(r.kind)&&(!project||r.project===project));
+  const kinds=progress?['application','cooperation-agreement','issue','issue-completion','report']:['benefit-category','project-team','invite','application','issue','issue-completion','report','offer-scheme','project-selection','project-brief','cooperation-agreement'],select=rows=>rows.filter(r=>(!progress&&r.id==='MAIL_AUTH'||kinds.includes(r.kind)&&(!project||r.project===project))&&(!progress||!['application','cooperation-agreement'].includes(r.kind)||r.status==='已确认合作')),cacheKey=progress?'progress:'+project:project;
   if(!this.lark||this.invitationFiltersUnsupported)return select(await this.rows({coalesce:true,browse:true,force}));
   this.invitationCache??=new Map();this.invitationFlights??=new Map();
   if(force)this.rowsEpoch++;
   const epoch=this.rowsEpoch,providerEpoch=this.lark.readEpoch||0,started=this.now(),valid=v=>v?.epoch===epoch&&v.providerEpoch===providerEpoch;
   if(!force&&valid(this.browseCache)&&this.browseCache.until>started)return structuredClone(select(this.browseCache.rows));
-  const cached=this.invitationCache.get(project);if(!force&&valid(cached)&&cached.until>started)return structuredClone(cached.rows);
-  let flight=this.invitationFlights.get(project),ownsFlight=false;
+  const cached=this.invitationCache.get(cacheKey);if(!force&&valid(cached)&&cached.until>started)return structuredClone(cached.rows);
+  let flight=this.invitationFlights.get(cacheKey),ownsFlight=false;
   if(force||!valid(flight)){
    const promise=(async()=>{const path=await this.path(false);if(!path)return [];
-    const contains=value=>'CurrentValue.[数据].contains('+JSON.stringify(value)+')',kindFilter='OR('+kinds.map(kind=>contains(JSON.stringify(kind))).join(',')+')',filter='OR(CurrentValue.[工作流ID] = "MAIL_AUTH",'+(project?'AND('+kindFilter+','+contains(JSON.stringify(project))+')':kindFilter)+')';
+    const contains=value=>'CurrentValue.[数据].contains('+JSON.stringify(value)+')',kindFilter='OR('+kinds.map(kind=>contains(JSON.stringify(kind))).join(',')+')',scope=project?'AND('+kindFilter+','+contains(JSON.stringify(project))+')':kindFilter,filter=progress?scope:'OR(CurrentValue.[工作流ID] = "MAIL_AUTH",'+scope+')';
     try{return select(this.decodeRows(await this.lark.list(path+'/records?filter='+encodeURIComponent(filter))));}
     catch(e){if((e.status===400&&/Lark请求参数错误/.test(e.message))||/Lark接口失败（1254018）/.test(e.message)){this.invitationFiltersUnsupported=true;return select(await this.rows({coalesce:true,browse:true,force}));}throw e;}
-   })();flight={epoch,providerEpoch,promise};this.invitationFlights.set(project,flight);ownsFlight=true;
+   })();flight={epoch,providerEpoch,promise};this.invitationFlights.set(cacheKey,flight);ownsFlight=true;
   }
-  try{const rows=await this.observeRead(flight.promise);if(this.rowsEpoch===epoch&&(this.lark.readEpoch||0)===providerEpoch){if(this.invitationCache.size>=50&&!this.invitationCache.has(project))this.invitationCache.delete(this.invitationCache.keys().next().value);this.invitationCache.set(project,{epoch,providerEpoch,rows:structuredClone(rows),until:this.now()+this.browseTtlMs});}return structuredClone(rows);}
-  catch(e){if(ownsFlight&&this.rowsEpoch===epoch)this.invitationCache.delete(project);throw e;}
-  finally{if(ownsFlight&&this.invitationFlights.get(project)===flight)this.invitationFlights.delete(project);}
+  try{const rows=await this.observeRead(flight.promise);if(this.rowsEpoch===epoch&&(this.lark.readEpoch||0)===providerEpoch){if(this.invitationCache.size>=50&&!this.invitationCache.has(cacheKey))this.invitationCache.delete(this.invitationCache.keys().next().value);this.invitationCache.set(cacheKey,{epoch,providerEpoch,rows:structuredClone(rows),until:this.now()+this.browseTtlMs});}return structuredClone(rows);}
+  catch(e){if(ownsFlight&&this.rowsEpoch===epoch)this.invitationCache.delete(cacheKey);throw e;}
+  finally{if(ownsFlight&&this.invitationFlights.get(cacheKey)===flight)this.invitationFlights.delete(cacheKey);}
  }
  decodeRows(records){return records.map(r=>{try{if(!scalar(r.fields?.['工作流ID']).trim()&&!scalar(r.fields?.['数据']).trim())return null;const data=decodeWorkflowRow(scalar(r.fields['数据']));if(data.id!==scalar(r.fields['工作流ID']))throw Error();return {...data,_record:r.record_id}}catch{throw new LarkError('协作工作流中有无法识别的记录，请管理员核对',409)}}).filter(Boolean);}
  async get(id){if(typeof id!=='string'||!id||id.length>200)throw new LarkError('工作流ID无效',400);if(!this.lark){const row=this.db.prepare('SELECT data FROM collaboration_workflow WHERE id=?').get(id);if(!row)return null;const data=decodeWorkflowRow(row.data);if(data.id!==id)throw new LarkError('工作流ID查询结果不匹配',409);return data;}const path=await this.path(false);if(!path)return null;if(this.targetedReadsUnsupported){const matches=(await this.rows()).filter(r=>r.id===id);if(matches.length>1)throw new LarkError('工作流ID重复，请管理员核对',409);return matches[0]||null;}const filter='CurrentValue.[工作流ID] = '+JSON.stringify(id);let records;try{records=await this.lark.list(path+'/records?filter='+encodeURIComponent(filter),2);}catch(e){if(e.status===400&&/Lark请求参数错误/.test(e.message)){this.targetedReadsUnsupported=true;return this.get(id);}throw e;}const rows=this.decodeRows(records);if(rows.length>1||rows.some(r=>r.id!==id))throw new LarkError('工作流ID查询结果不唯一或不匹配，请管理员核对',409);return rows[0]||null;}

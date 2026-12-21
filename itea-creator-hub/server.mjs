@@ -1,3 +1,4 @@
+import {workflowProgress} from './workflow-progress.mjs';
 import {createAdministratorAccess,checkBootstrapAccess} from './admin-transition.mjs';
 import {createMailImages} from './mail-images.mjs';
 import {createBackups} from './backup.mjs';
@@ -44,7 +45,7 @@ const discoveryHelper=prepareAsset(readFileSync(resolve(root,'public/discovery-h
 const reportHTML=prepareAsset(readFileSync(resolve(root,'public/project-report.html')));
 const html=prepareAsset(readFileSync(resolve(root,'public/index.html'))),loginHTML=prepareAsset(readFileSync(resolve(root,'public/login.html'))),loginJS=prepareAsset(readFileSync(resolve(root,'public/login.js')));
 function redirect(res,to){res.writeHead(303,{'Location':to,'Cache-Control':'no-store'});res.end();}
-const assets=new Map(['/application-benefits.js','/creator-library-filters.js','/project-brief.js','/project-brief-ui.js','/shortlist-export.js','/project-owners.js','/cooperation-offers.js','/project-offers-ui.js','/backup-ui.js','/creator-discovery.js','/project-report-core.js','/project-report-excel.js','/project-report-ui.js','/cooperation-status.js','/creator-tags.js','/state-changes.js','/mail-templates.js','/mail-design.js','/bulk-core.js','/bulk-ui.js','/finance.js','/creator-import.js','/project-workflow.js','/post-links.js','/multi-import.js','/invite-workflow.js','/lifecycle-ui.js','/ui-preferences.js','/admin-ui.js','/vendor/xlsx.full.min.js'].map(path=>[path,prepareAsset(readFileSync(resolve(root,'public'+path)))]));
+const assets=new Map(['/confirmed-benefits-export.js','/application-benefits.js','/creator-library-filters.js','/project-brief.js','/project-brief-ui.js','/shortlist-export.js','/project-owners.js','/cooperation-offers.js','/project-offers-ui.js','/backup-ui.js','/creator-discovery.js','/project-report-core.js','/project-report-excel.js','/project-report-ui.js','/cooperation-status.js','/creator-tags.js','/state-changes.js','/mail-templates.js','/mail-design.js','/bulk-core.js','/bulk-ui.js','/finance.js','/creator-import.js','/project-workflow.js','/post-links.js','/multi-import.js','/invite-workflow.js','/lifecycle-ui.js','/ui-preferences.js','/admin-ui.js','/vendor/xlsx.full.min.js'].map(path=>[path,prepareAsset(readFileSync(resolve(root,'public'+path)))]));
 const stages=['已报名','筛选中','沟通中','已确认合作','执行中','已完成','未选中','已取消'];
 function requireThat(ok,msg){if(!ok)throw Object.assign(Error(msg),{status:400})}
 function text(v,max=160){return typeof v==='string'&&v.length<=max}
@@ -151,6 +152,7 @@ const server=http.createServer(async(req,res)=>{
   if(actor.role==='viewer'){
    forbidden(req.method==='GET','查阅账号不能修改数据');forbidden(!['/api/workflow/export','/api/setup'].includes(url.pathname),'查阅账号不能导出数据或查看配置');
    if(url.pathname==='/api/state'){const raw=await getWorkflowState({coalesce:true,browse:true,force:url.searchParams.get('fresh')==='1'||req.headers['x-data-refresh']==='1'});json(res,200,{...raw,state:redactState(raw.state)});return;}
+   if(url.pathname==='/api/workflow/summary'){const rows=await workflow.store.invitationRows({progress:true,force:req.headers['x-data-refresh']==='1'});json(res,200,{rows:workflowProgress(rows)});return;}
    if(url.pathname==='/api/workflow'){const project=String(req.headers['x-workflow-project']||''),rows=await workflow.store.invitationRows({project,force:req.headers['x-data-refresh']==='1'});json(res,200,{ready:true,project,legacyReadFallback:workflow.store.invitationFiltersUnsupported===true,mail:await workflow.mail.status(rows),rows:readOnlyWorkflow(rows)});return;}
    if(url.pathname.startsWith('/api/lifecycle')){const rowsPromise=workflow.store.rows({coalesce:true,browse:true,force:req.headers['x-data-refresh']==='1'}),[rows,current]=await Promise.all([rowsPromise,getWorkflowState({coalesce:true,browse:true,force:req.headers['x-data-refresh']==='1',rowsPromise})]);const project=url.searchParams.get('project');json(res,200,readOnlyLifecycle(rows,current.state,project,lifecycle.settings(rows,project),lifecycle.reminders(current.state,rows,project)));return;}
    forbidden(!url.pathname.startsWith('/api/mail/'),'查阅账号不能使用邮箱');

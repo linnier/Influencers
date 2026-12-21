@@ -1,0 +1,1 @@
+export function workflowProgress(rows){return rows.map(r=>{const out=Object.fromEntries(['id','kind','project','person','collab','status','quantity','date','mode','agreed'].filter(k=>r[k]!==undefined).map(k=>[k,r[k]]));if(['application','cooperation-agreement'].includes(r.kind))out.reward={vouchers:r.reward?.vouchers??null};return out;});}
