@@ -67,6 +67,17 @@ function workbook({project,records,groupKey='',accounts=[]},X=root.XLSX){
  return wb;
 }
 function filename(project,label='全部'){return [project.name||'项目','已确认合作',label].join('-').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').slice(0,160)+'.xlsx';}
-root.ConfirmedBenefitsExport={workbook,filename,accountURL};
+function couponWorkbook({project,rows,category='全部方案及单独权益',status='全部名单'},X=root.XLSX){
+ if(!X?.utils)throw Error('Excel组件尚未就绪，请刷新后重试');
+ if(!Array.isArray(rows)||!rows.length)throw Error('当前筛选下没有可下载的发券清单');
+ if(new Set(rows.map(r=>r.person)).size!==rows.length)throw Error('发券名单存在重复达人，请刷新后重试');
+ const max=Math.max(0,...rows.map(r=>(r.accounts||[]).length)),grid=[['达人ID','达人名称','方案 / 权益分类','itea领券账号','邮箱','约定券数','已发券数','待发券数','发券状态','备注']],links=[];
+ for(let i=0;i<max;i++)grid[0].push('平台账号 '+(i+1),'账号链接 '+(i+1));
+ for(const r of rows){const line=[String(r.person),String(r.name||''),String(r.category||'单独权益'),String(r.recipient||''),String(r.email||''),r.agreed??null,r.issued??0,r.remaining??null,String(r.status||''),r.overIssued?'已发超过约定，请核对':r.manualComplete?'已人工标记发券完成':r.agreed==null?'约定券数待核对':''];for(let i=0;i<max;i++){const a=(r.accounts||[])[i],url=a?accountURL(a):'';line.push(a?[a.platform,a.handle||a.platformId||''].filter(Boolean).join(' @'):'',url||(a?'未提供有效主页链接':''));if(url)links.push({r:grid.length,c:11+2*i,url});}grid.push(line);}
+ const summary=[['项目',String(project.name||'')],['方案分类',String(category)],['发券状态',String(status)],['导出达人数',rows.length],['约定券数合计（已填）',rows.reduce((n,r)=>n+(r.agreed??0),0)],['约定券数待核对人数',rows.filter(r=>r.agreed==null).length],['已发券数合计',rows.reduce((n,r)=>n+(r.issued??0),0)],['待发券数合计（已知）',rows.reduce((n,r)=>n+(r.remaining??0),0)],['待发券数未知人数',rows.filter(r=>r.remaining==null).length],[],['说明','按达人去重，多平台不重复计算。已发券数沿用系统已保存记录；未保存的本次输入不计入。空白券数表示待核对，不按零计算。下载不会发券、登记结果或发送邮件。']];
+ const book=X.utils.book_new(),sheet=X.utils.aoa_to_sheet(grid),info=X.utils.aoa_to_sheet(summary);sheet['!autofilter']={ref:sheet['!ref']};sheet['!cols']=[28,26,30,30,40,14,14,14,30,40,...Array.from({length:max},()=>[30,65]).flat()].map(wch=>({wch}));info['!cols']=[{wch:30},{wch:100}];for(const {r,c,url}of links)sheet[X.utils.encode_cell({r,c})].l={Target:url,Tooltip:'打开达人账号主页'};X.utils.book_append_sheet(book,sheet,'发券清单');X.utils.book_append_sheet(book,info,'导出说明');return book;
+}
+function couponFilename(project,category,status){return [project.name||'项目','发券清单',category,status].filter(Boolean).join('-').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').slice(0,160)+'.xlsx';}
+root.ConfirmedBenefitsExport={workbook,filename,accountURL,couponWorkbook,couponFilename};
 root.ApplicationBenefits.excel=root.ConfirmedBenefitsExport;
 })(globalThis);
