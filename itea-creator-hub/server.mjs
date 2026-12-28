@@ -107,7 +107,7 @@ const confirmationTimer=setInterval(()=>void lifecycle.drainQueuedConfirmations(
 const reminderTimer=process.env.DISABLE_AUTOMATIC_REMINDERS==='true'?null:setInterval(()=>void lifecycle.tick(),60000);reminderTimer?.unref();
 const server=http.createServer(async(req,res)=>{
  const requestStarted=Date.now(),requestTimings={},rawPath=(req.url||'').split('?')[0],timingRoute=appBase&&rawPath.startsWith(appBase+'/')?rawPath.slice(appBase.length):rawPath;
- const measured=['/api/state','/api/me','/api/admin','/api/workflow','/api/lifecycle','/api/discovery','/api/discovery/bind-preview','/api/discovery/bind-candidates','/api/discovery/bind'].includes(timingRoute);
+ const measured=['/api/state','/api/me','/api/admin','/api/workflow','/api/lifecycle','/api/lifecycle/remind-preview','/api/lifecycle/remind-send','/api/discovery','/api/discovery/bind-preview','/api/discovery/bind-candidates','/api/discovery/bind'].includes(timingRoute);
  if(measured){let logged=false;const report=outcome=>{if(logged)return;logged=true;const elapsedMs=Date.now()-requestStarted;if(elapsedMs>=8000||res.statusCode>=500||outcome==='closed')console.info(JSON.stringify({event:'request_timing',method:req.method,route:timingRoute,status:res.statusCode,outcome,elapsedMs,...requestTimings,...(res.jsonMetrics||{})}));};res.once('finish',()=>report('finished'));res.once('close',()=>{if(!res.writableFinished)report('closed');});}
  const run=async()=>{
  try{

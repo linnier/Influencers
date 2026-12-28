@@ -1,6 +1,6 @@
 {
   "name": "creator-collaboration-hub",
-  "version": "2.8.36",
+  "version": "2.8.37",
   "private": true,
   "type": "module",
   "engines": {
@@ -50,7 +50,7 @@
     "test:speed": "node speed-path-tests.mjs && node http-assets-tests.mjs",
     "test:subpath": "node subpath-tests.mjs",
     "test:invite-schedule": "node invite-schedule-tests.mjs",
-    "test:reminder-preview": "node reminder-preview-ui-tests.mjs",
+    "test:reminder-preview": "node reminder-preview-ui-tests.mjs && node reminder-backend-tests.mjs && node reminder-http-tests.mjs",
     "test:post-recorder": "node post-link-queue-tests.mjs && node post-recorder-ui-tests.mjs && node post-link-queue-http-tests.mjs",
     "test:paid-posts": "node paid-post-ui-tests.mjs",
     "test:date-filter": "node date-filter-ui-tests.mjs",
