@@ -31,7 +31,21 @@ function aggregate(project,records){
  }
  total.groups=[...groups.values()].sort((a,b)=>Number(a.personal)-Number(b.personal)||b.count-a.count||a.label.localeCompare(b.label,'zh-CN'));for(const target of [total,...total.groups])for(const currency of Object.keys(target.cashByCurrency))target.cashByCurrency[currency]/=100;return total;
 }
-root.ApplicationBenefits={classify,aggregate,collect};
+// One category per project/person, shared by cooperation and Post views.
+function cooperationIndex(state,records=[]){
+ const index=new Map(),key=c=>JSON.stringify([c.project,c.person]);
+ for(const project of state.projects||[]){
+  const scoped=records.filter(r=>r.project===project.id),confirmed=new Map(collect(project,records,state).map(r=>[r.person||r.invitedPerson,r]));
+  for(const c of (state.collabs||[]).filter(c=>c.project===project.id)){
+   if(index.has(key(c)))continue;
+   const stored=scoped.find(r=>r.kind==='benefit-category'&&r.person===c.person),candidates=scoped.filter(r=>['application','cooperation-agreement','invite'].includes(r.kind)&&(r.person||r.invitedPerson)===c.person).sort((a,b)=>Number(b.kind!=='invite')-Number(a.kind!=='invite')||(Number(b.offerVersion)||0)-(Number(a.offerVersion)||0)||String(b.updated||b.confirmed||b.created||'').localeCompare(String(a.updated||a.confirmed||a.created||''))),record=confirmed.get(c.person)||candidates[0]||{project:project.id,person:c.person},withCategory=record.benefitCategory===undefined&&stored?{...record,benefitCategory:stored.benefitCategory}:record;
+   const category=withCategory.benefitGroup&&!stored?withCategory.benefitGroup:classify(withCategory,scoped);
+   index.set(key(c),{...category,key:category.personal?'personal':JSON.stringify([project.id,category.key]),project:project.id});
+  }
+ }
+ return index;
+}
+root.ApplicationBenefits={classify,aggregate,collect,cooperationIndex};
 })(globalThis);
 
 (function(root){'use strict';
